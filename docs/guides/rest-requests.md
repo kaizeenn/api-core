@@ -107,12 +107,28 @@ const bytes = await client.post<ArrayBuffer>("/games.pb", "fields id;", {
 
 ## Custom Fetch Or Transport
 
-Use `fetch` when you only need to swap the fetch implementation:
+Use `fetch` when you only need lightweight tracing or a wrapped fetch
+implementation while preserving default transport behavior:
 
 ```ts
+import type { FetchLike } from "@api-wrappers/api-core";
+
+const tracedFetch: FetchLike = async (input, init) => {
+	const method = init?.method ?? "GET";
+	const url =
+		typeof input === "string"
+			? input
+			: input instanceof URL
+				? input.toString()
+				: input.url;
+
+	console.log(`[trace] ${method} ${url}`);
+	return fetch(input, init);
+};
+
 const client = createClient({
 	baseUrl: "https://api.example.com",
-	fetch: customFetch,
+	fetch: tracedFetch,
 });
 ```
 
