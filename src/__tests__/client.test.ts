@@ -197,6 +197,41 @@ describe("BaseHttpClient", () => {
 		expect(caught?.responseBody).toEqual({ error: "slow down" });
 	});
 
+	it("parses Retry-After HTTP-date values on 429 responses", async () => {
+		const fixedNow = 1_700_000_000_000;
+		const retryAt = new Date(fixedNow + 5_000).toUTCString();
+		const realNow = Date.now;
+
+		Date.now = () => fixedNow;
+		try {
+			const client = new BaseHttpClient({
+				baseUrl: "https://api.test",
+				transport: makeTransport(
+					async () =>
+						new Response(JSON.stringify({ error: "wait" }), {
+							status: 429,
+							headers: {
+								"content-type": "application/json",
+								"retry-after": retryAt,
+							},
+						}),
+				),
+			});
+
+			let caught: RateLimitError | undefined;
+			try {
+				await client.get("/limited");
+			} catch (err) {
+				if (err instanceof RateLimitError) caught = err;
+			}
+
+			expect(caught).toBeInstanceOf(RateLimitError);
+			expect(caught?.retryAfterMs).toBe(5_000);
+		} finally {
+			Date.now = realNow;
+		}
+	});
+
 	it("runs beforeRequest plugin", async () => {
 		let mutated = false;
 		const client = new BaseHttpClient({
