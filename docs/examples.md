@@ -147,17 +147,25 @@ const client = createClient({
 });
 ```
 
-## Custom fetch
+## Custom fetch tracing
 
-Use `fetch` when you only need to swap or wrap the fetch implementation used by
-the default transport.
+Use `fetch` when you only need lightweight request tracing while keeping the
+default transport behavior.
 
 ```ts
 import { createClient } from "@api-wrappers/api-core";
 import type { FetchLike } from "@api-wrappers/api-core";
 
 const tracedFetch: FetchLike = async (input, init) => {
-	console.log("request", input);
+	const method = init?.method ?? "GET";
+	const url =
+		typeof input === "string"
+			? input
+			: input instanceof URL
+				? input.toString()
+				: input.url;
+
+	console.log(`[trace] ${method} ${url}`);
 	return fetch(input, init);
 };
 
@@ -166,6 +174,9 @@ const client = createClient({
 	fetch: tracedFetch,
 });
 ```
+
+If you need full execution control (request scheduling, synthetic responses, or
+non-fetch transports), use a custom `Transport` instead.
 
 ## Custom transport for tests
 
